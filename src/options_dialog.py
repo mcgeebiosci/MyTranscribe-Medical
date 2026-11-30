@@ -230,11 +230,11 @@ class OptionsDialog(QDialog):
             "the model skipped, and listens a moment after you stop so the last word is not cut off.")
         self.voice_commands = self._option(
             "Spoken formatting", settings.voice_commands,
-            "Say “new line”, “new paragraph”, or “open quote … close quote”.")
+            "Say “new line”, “new paragraph”, or “open quotes … closed quotes”.")
         self.spoken_punctuation = self._option(
             "Spoken punctuation", settings.spoken_punctuation,
-            "For people who say the marks: “period”, “comma”, “colon”, “question mark”, “open/close "
-            "parenthesis” become the marks. “Her last period” and “the sigmoid colon” stay words. "
+            "Say the marks out loud, such as “period”, “comma”, “colon”, “question mark”, “open/close "
+            "parenthesis”, “slash”, or “dash”. “Her last period” and “the sigmoid colon” stay words. "
             "Leave off if you do not dictate punctuation.")
         self.only_dictated_commas = self._option(
             "Only the commas I dictate", settings.only_dictated_commas,

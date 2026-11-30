@@ -165,6 +165,45 @@ def test_spoken_marks_are_off_by_default():
     assert apply(raw) == raw and apply(raw, lenient=True) == raw
 
 
+@pytest.mark.parametrize("raw, want", [
+    ("Fictional medication list. Jardiance slash empagliflozin dash reviewed today.",
+     "Fictional medication list. Jardiance/empagliflozin — reviewed today."),
+    ("BP 122 forward slash 78. Review em dash repeat in 2 en dash 4 weeks.",
+     "BP 122/78. Review — repeat in 2–4 weeks."),
+    ("Concentration 10 mg, slash, mL. Stable. Dash. Review as needed.",
+     "Concentration 10 mg/mL. Stable — Review as needed."),
+])
+def test_spoken_slash_and_dash(raw, want):
+    assert apply(raw, punctuation=True) == want
+    assert apply(raw) == raw
+    assert apply(want, punctuation=True) == want
+
+
+@pytest.mark.parametrize("text", [
+    "Counseled on the DASH diet and reviewed the DASH questionnaire.",
+    "A 50 yard dash to the door brought on symptoms.",
+    "There was a slash wound on the forearm.",
+    "We do not plan to slash the budget.",
+    "The original used a dash as a separator and a slash in the table.",
+    "The editor described an open quote, then a closed quote, in the source.",
+])
+def test_spoken_mark_words_remain_literal_in_ordinary_text(text):
+    assert apply(text, lenient=True, punctuation=True) == text
+
+
+def test_closed_quotes_alias_after_a_recognized_opening_quote():
+    raw = 'Fictional dictation. She said "I feel better, closed quotes.\nPlan-continue monitoring.'
+    assert apply(raw) == 'Fictional dictation. She said "I feel better".\nPlan-continue monitoring.'
+    assert apply("She said, open quotes, I feel better, closed quote.") == 'She said, "I feel better".'
+
+
+@pytest.mark.parametrize("options", [{"lenient": True}, {"punctuation": True}])
+def test_explicit_quote_pair_survives_unpunctuated_transcript(options):
+    raw = "She said open quotes take one closed quotes then left."
+    assert apply(raw, **options) == 'She said "take one" then left.'
+    assert apply(raw) == raw
+
+
 def test_lenient_opens_a_quote_the_model_dropped_after_a_break():
     raw = "the mammogram was normal. New paragraph. Routine screening in 2 years. close quote."
     assert apply(raw, lenient=True) == 'the mammogram was normal.\n\n"Routine screening in 2 years".'

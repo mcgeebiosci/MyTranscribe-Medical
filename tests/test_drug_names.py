@@ -31,9 +31,31 @@ from text_fixes import format_readings  # noqa: E402
     ("She takes amlodipine 10 mg daily and labatol 100 mg twice daily.",
      "She takes amlodipine 10 mg daily and labetalol 100 mg twice daily."),
     ("Lfusacin 10 mg at bedtime was renewed.", "Alfuzosin 10 mg at bedtime was renewed."),
+    # Medication list and brand/generic contexts for possible recognizer mishearings.
+    ("Medication reconciliation lists jardines and apixaban. Confirm the dose at the next visit.",
+     "Medication reconciliation lists Jardiance and apixaban. Confirm the dose at the next visit."),
+    ("The medication list contains jardines and apixaban.",
+     "The medication list contains Jardiance and apixaban."),
+    ("Medication reconciliation lists chartians and apixaban.",
+     "Medication reconciliation lists Jardiance and apixaban."),
+    ("The chart lists chardians and empagliflozin separately, but she confirmed that both entries refer to the same prescription.",
+     "The chart lists Jardiance and empagliflozin separately, but she confirmed that both entries refer to the same prescription."),
+    ("The chart lists jardines and empagliflozin separately, but she confirmed that both entries refer to the same prescription.",
+     "The chart lists Jardiance and empagliflozin separately, but she confirmed that both entries refer to the same prescription."),
+    ("She takes jardines 10 mg daily.", "She takes Jardiance 10 mg daily."),
+    ("The medication list includes Jardines.", "The medication list includes Jardiance."),
+    ("Medication list includes empa gliflozin 10 mg daily.",
+     "Medication list includes empagliflozin 10 mg daily."),
+    ("She takes Jardines slash empagliflozin.", "She takes Jardiance slash empagliflozin."),
 ])
 def test_drug_names_fixed(raw, want):
     assert drug_names.apply(raw) == want
+
+
+@pytest.mark.parametrize("heard", ["jardines", "chartians", "chardines"])
+def test_past_tense_chart_brand_with_matching_generic(heard):
+    raw = f"The chart listed {heard} and empagliflozin separately."
+    assert drug_names.apply(raw) == "The chart listed Jardiance and empagliflozin separately."
 
 
 @pytest.mark.parametrize("text", [
@@ -48,6 +70,24 @@ def test_drug_names_fixed(raw, want):
     "Oxygen saturation was 93% on room air and respiratory rate was 18.",
     "He drinks 2 beers a day and has never smoked.",
     "Medications include thymol mouthwash twice daily.",          # a real ingredient that is not a target
+    "Dr. Jardines reviewed the medication list.",
+    "The medication list includes Jardines Pharmacy and a note about refills.",
+    "Mrs Jardines takes apixaban 5 mg twice daily.",
+    "The shuttle takes Jardines.",
+    "The shuttle takes Chartians.",
+    "The medication list includes Chartians Pharmacy and a note about refills.",
+    "The chart lists Chardians and apixaban separately.",
+    "The chart lists Jardines and apixaban separately.",
+    "The chart lists Chardians Pharmacy and empagliflozin separately.",
+    "The chart lists Jardines Pharmacy and empagliflozin separately.",
+    "The chart lists Chardians. She takes empagliflozin.",
+    "The chart listed Chartians and apixaban separately.",
+    "The chart listed Chardines Pharmacy and empagliflozin separately.",
+    "The chart listed Jardines. She takes empagliflozin.",
+    "The shuttle took Chardines.",
+    "Mrs Chardians takes empagliflozin.",
+    "She takes Jardiance slash empagliflozin 10 mg daily.",
+    "She visits the Jardines gardens daily.",
 ])
 def test_correct_text_is_left_alone(text):
     assert drug_names.apply(text) == text
@@ -61,6 +101,22 @@ def test_misheard_brand_name_is_put_right():
 
 def test_name_after_title_is_not_a_drug():
     assert drug_names.apply("Dr. Labatol takes over the clinic daily.") == "Dr. Labatol takes over the clinic daily."
+
+
+@pytest.mark.parametrize("name", ["Jardines", "Chartians"])
+def test_custom_vocabulary_protects_exact_aliases(name):
+    correct = drug_names.make_drug_corrector(known=[name], brands=["Jardiance"])
+    text = f"Medication reconciliation lists {name} and apixaban."
+    assert correct(text) == text
+
+
+@pytest.mark.parametrize("name, verb", [
+    ("Chardians", "lists"), ("Jardines", "lists"), ("Chartians", "listed"), ("Chardines", "listed"),
+])
+def test_custom_vocabulary_protects_chart_brand_alias(name, verb):
+    correct = drug_names.make_drug_corrector(known=[name], brands=["Jardiance"])
+    text = f"The chart {verb} {name} and empagliflozin separately."
+    assert correct(text) == text
 
 
 def test_list_has_targets_and_protected_names():

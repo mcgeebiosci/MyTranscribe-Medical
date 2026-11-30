@@ -18,6 +18,10 @@ Names come from vocab/drug_names.txt (RxNorm generic names, public domain), plus
 the brand names in the vocabulary files and the user's medications list.
 Part of Extra corrections; English only. Needs rapidfuzz, jellyfish and
 wordfreq (as the spelling corrector does); without them text passes unchanged.
+An exact spelling from a known mishearing can also be recovered in a drug list,
+with a dose, frequency, neighbouring drug or an end to the medication clause
+as confirmation. A chart reference without an explicit medication cue needs
+the corresponding generic name immediately after the misheard brand.
 Nothing is logged.
 """
 
@@ -59,6 +63,26 @@ _DIGIT_SOUND = {"2": "to", "4": "for", "8": "ate"}
 _FILLER = {"and", "in", "a", "the", "of", "or", "an", "to", "on"}
 _TITLE = re.compile(r"\b(?:Dr|Mr|Mrs|Ms|Miss|Mx|Prof)\.?\s*$")
 _DOUBLE_UNIT = re.compile(r"(\d)\s?(?:mg|milligrams?)\s+(micrograms?|mcg)\b", re.I)
+_EXACT_ALIASES = {
+    "chartians": "jardiance",
+    "jardines": "jardiance",
+}
+_CHART_BRAND_ALIASES = {
+    "chardians": ("jardiance", "empagliflozin"),
+    "chardines": ("jardiance", "empagliflozin"),
+    "chartians": ("jardiance", "empagliflozin"),
+    "jardines": ("jardiance", "empagliflozin"),
+}
+_CHART_CUE = re.compile(r"\bthe\s+chart\s+list(?:s|ed)\s*$", re.I)
+_ALIAS_SLOT = re.compile(
+    r"\b(?:(?P<med_list>(?:medication reconciliation|medication list|medications|meds)"
+    r"\s+(?:lists?|includes?|contains?|reads?|are))|takes?|taking|started on|prescribed|refill|renew|dose of)"
+    r"\s*:?\s*$", re.I,
+)
+_ALIAS_NEXT = re.compile(
+    r"^(?:\s*,\s*(?:and\s+)?|\s+(?:and|plus|slash)\s+|\s*/\s*)([A-Za-z][A-Za-z']*)\b", re.I,
+)
+_ALIAS_END = re.compile(r"^\s*[.!?]?\s*$")
 
 
 def load_names(path: Path = DRUG_FILE) -> Tuple[List[str], List[str]]:
@@ -182,12 +206,12 @@ class DrugNameCorrector:
                 lower = [p.lower().replace("'", "") for p in pieces]
                 if span > 1 and (lower[0] in _FILLER or lower[-1] in _FILLER):
                     continue                                # "and ___" keeps its "and"
-                hit = None
-                if any(self._unknown(p) for p in pieces):
+                hit = self._listed_alias(pieces[0].lower(), before, after, drug_ends) if span == 1 else None
+                if hit is None and any(self._unknown(p) for p in pieces):
                     if span > 1 and any(self.zipf(w) >= 4.5 and w not in _FILLER for w in lower):
                         continue                            # never swallow an ordinary word next to it
                     hit = self.match("".join(w for w in lower if w not in _FILLER or span == 1), slot)
-                elif span > 1 and (dose_next or slot):
+                elif hit is None and span > 1 and (dose_next or slot):
                     hit = self.sounds_like(lower)           # "Ram and Pearl 5 mg", "dorsal amide"
                 if hit:
                     fixed = (start, end, hit)
@@ -205,6 +229,31 @@ class DrugNameCorrector:
             else:
                 i += 1
         return "".join(out) + s[last:]
+
+    def _listed_alias(self, word: str, before: str, after: str,
+                      drug_ends: Set[int]) -> Optional[str]:
+        if word in self.known:
+            return None
+        pair = _CHART_BRAND_ALIASES.get(word)
+        if pair is not None and _CHART_CUE.search(before):
+            brand, generic = pair
+            following = _ALIAS_NEXT.match(after)
+            if brand in self.brands and following and following[1].lower() == generic:
+                return brand
+        target = _EXACT_ALIASES.get(word)
+        if target is None or target not in self.name_set:
+            return None
+        cue = _ALIAS_SLOT.search(before)
+        after_drug = self._after_drug(before, drug_ends)
+        if not (cue or after_drug):
+            return None
+        following = _ALIAS_NEXT.match(after)
+        explicit_list = after_drug or (cue and cue["med_list"])
+        if _AFTER_SLOT.match(after) or (explicit_list and _ALIAS_END.match(after)):
+            return target
+        if following and self._is_drug(following[1]):
+            return target
+        return None
 
     @staticmethod
     def _starts_sentence(before: str, before_all: str) -> bool:
