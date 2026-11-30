@@ -4,9 +4,10 @@
 ordinary headset.** Dictate a letter or a note, stop, and paste the text into your EMR or
 Word. Nothing you say leaves the computer.
 
-> **Status: early testing.** It is used daily by one physician and is now being opened to
-> a small group of clinician testers. It is a dictation tool, not a medical device: like any
-> dictation, **you read and correct the text before it goes into a record.**
+> **Windows 11 release preparation.** The per-user installer bundles a private runtime and an offline CPU model. An optional model download requires consent. Release work includes code signing and testing the final installer.
+>
+> The app is in clinician testing. Review and correct each draft before copying it into a record.
+> See the [release workflow](docs/RELEASE-WORKFLOW.md) for the remaining checks.
 
 - **Built for clinical dictation:** consult letters, referral notes, results messages. It
   knows about 2,400 drug names and 1,100 primary-care terms, writes readings the way a chart
@@ -17,12 +18,12 @@ Word. Nothing you say leaves the computer.
   each copy is kept out of Windows clipboard history and cloud sync.
 - **No special microphone:** the results below were dictated through an ordinary headset, and
   the speech model was also tested on telephone-quality and noisy-ward recordings.
-- **One installer for any Windows PC.** With an NVIDIA graphics card it runs OpenAI's Whisper
+- **One installer for Windows 11.** With an NVIDIA graphics card it runs OpenAI's Whisper
   large-v3; on any other PC, including laptops with Intel or AMD graphics, the smaller Whisper
   small.en on the processor. See [Two ways it runs](#two-ways-it-runs).
 - **Free and open source** (MIT licence). Both speech models are OpenAI's Whisper (MIT).
 
-**[Download the installer](../../releases)**
+**[Windows tester builds](../../releases)**
 (Windows 11, 1.2 GB) · [What you need](#what-you-need) · [Install](#install)
 
 ![Accurate medical dictation that stays on your PC: 7.0% word errors on real clinicians' dictation, 2.1% on the developer's reading of consult letters, 0 bytes sent anywhere](docs/images/share_card.png)
@@ -91,6 +92,27 @@ The app checks the PC each time it starts and picks the model itself.
 names, so read the text with that in mind. Every accuracy figure above this section is for
 large-v3 on a graphics card.
 
+## Windows playback of the same fictional note
+
+One synthetic voice read the same script at two rates. We replayed each recording once per configuration on a warmed Windows 11 desktop. The GPU used Whisper large-v3 on an RTX 4070 Ti SUPER. The CPU used Whisper small.en pinned to four Core i9-14900KF efficiency cores.
+
+| Recording | Audio length | Speaking rate | GPU after Stop | Four-core CPU after Stop |
+| --- | ---: | ---: | ---: | ---: |
+| Regular pace | 112.9 s | 137 wpm | 1.05 s | 4.53 s |
+| Faster pace | 78.1 s | 198 wpm | 1.28 s | 4.61 s |
+
+These times run from pressing Stop to the completed draft. The app processes audio while you speak. Recording length reflects speaking rate, and the final wait depends on the audio left to process. See [the benchmark scorecard](docs/BENCHMARKS.md#current-website-playback) for the measured chunk counts.
+
+## How MyTranscribe compares with Philips and Dragon
+
+| Tool | Where speech is recognized | How the draft reaches the chart |
+| --- | --- | --- |
+| MyTranscribe Medical | Speech recognition runs on your Windows PC. | Review the draft in its own window and copy it into the chart, or enable live insertion while dictating. |
+| [Philips SpeechLive](https://www.speechlive.com/us/industries/medical/) | Speech recognition runs through the SpeechLive service. | Dictate at the cursor or route recorded dictations to a teammate for review. |
+| [Dragon Medical One](https://www.microsoft.com/en-us/health-solutions/clinical-workflow/dragon-medical-one) | Clinical speech recognition runs through the Dragon cloud service. | Dictate directly into an application or the Dictation Box, with voice commands and EHR integrations. |
+
+The timings describe MyTranscribe’s local test. A speed or accuracy ranking across these three products requires the same recordings and the same endpoints.
+
 ## What you need
 
 | | NVIDIA graphics card | Processor only |
@@ -112,11 +134,11 @@ large-v3 on a graphics card.
 1. **Download** `MyTranscribe-Medical-Setup-<version>.exe` from
    [Releases](../../releases). Its SHA256 is
    in the release notes.
-2. **Run it.** It is not code-signed yet, so Windows says "Windows protected your PC": choose
-   **More info → Run anyway**. It installs for your Windows account only (no administrator
-   rights), adds desktop and Start-menu shortcuts, and is removed in Settings → Apps. It shows
-   the licence terms ([LICENSES.md](LICENSES.md)) for you to accept first. On a work PC that only
-   allows approved programs, IT has to allow it.
+2. **Install as a standard user.** Preview builds may be unsigned. Use the file from the
+   project release page and verify the release checksum. The installer works under your
+   Windows account, adds desktop and Start-menu shortcuts, and is removed in Settings → Apps.
+   It shows the [licence terms](LICENSES.md) first. On a managed PC, follow your IT team's
+   software-approval process.
 3. **Start MyTranscribe.** The first start opens the setup wizard (below). On a PC with an
    NVIDIA card it then asks before downloading large-v3 (3 GB, once, from Hugging Face). Until
    it is downloaded, or if you say no, the app uses small.en, and it offers the download again
@@ -148,10 +170,12 @@ The keys never pull the window to the front, so your cursor stays in your EMR. O
 can last up to an hour; long dictation is transcribed in the background while you talk, so
 the text is usually ready within one to three seconds of stopping.
 
-**Say formatting and punctuation out loud:** "new paragraph", "new line", "open quote … close
-quote", and (with Spoken punctuation on) "period", "comma", "colon", "question mark", "open
-parenthesis". "Her last period" and "the sigmoid colon" stay words. Numbered lists work: "new
-line, 1 period, dry eyes" gives a new line starting "1. Dry eyes".
+**Say formatting and punctuation out loud.** Use "new paragraph", "new line", or "open quotes …
+closed quotes". With Spoken punctuation on, "Jardiance slash empagliflozin" gives
+`Jardiance/empagliflozin` and "plan dash continue monitoring" gives `plan — continue monitoring`.
+You can also say "period", "comma", "colon", "question mark", and "open parenthesis". "Her last
+period" and "the sigmoid colon" stay words. "New line, 1 period, dry eyes" gives a new line
+starting "1. Dry eyes".
 
 **Always read the text before signing**, especially drug names, doses, numbers and left/right.
 
@@ -186,8 +210,8 @@ Open with the **⚙** button. Everything is saved for the next start.
 | Accuracy | With an NVIDIA card: Best = large-v3; Fast = large-v3-turbo, quicker and a little less accurate (for slower cards). On the processor it shows the model instead (small.en). | Best |
 | Dictation language | English. Spanish and French are experimental (see below). | English |
 | Pause-aware dictation | Keeps a sentence together when you pause to think, puts back a spoken "new paragraph" the model skipped, and listens a moment after you stop so the last word is not cut off. | **On** |
-| Spoken formatting | "New line", "new paragraph", "open quote … close quote". | On |
-| Spoken punctuation | For people who say the marks ("period", "comma"…). Leave off if you let the app punctuate. | Off; turn on if you dictate the marks |
+| Spoken formatting | "New line", "new paragraph", "open quote … close quote", or "open quotes … closed quotes". | On |
+| Spoken punctuation | Adds marks when you say "period", "comma", "slash", or "dash". Leave off if you let the app punctuate. | Off; turn on if you dictate the marks |
 | Only the commas I dictate | With spoken punctuation: removes the commas the model adds by itself. For people who dictate every comma. | Off; turn on if you dictate every comma |
 | Medical clean-up | Writes readings the chart way (138/78, g/L, °C, mg/day), puts a misheard drug name right when it sits where a drug belongs, capitalises brand names, writes "I would" where "I'd" was written for it. | **On** |
 | Paste automatically after stopping | When you stop with the key or mouse button, the text is pasted for you. The on-screen button only copies. Some remote (Citrix) EMRs block this; then paste with Ctrl+V. | Off |

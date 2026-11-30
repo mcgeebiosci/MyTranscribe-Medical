@@ -5,10 +5,10 @@ commercial-grade medical dictation in our testing**, and ahead of every other op
 model we tried, on real clinicians, on the developer's own voice, and on hundreds of synthetic
 recordings in difficult conditions.
 
-All figures: Whisper large-v3 running on the user's own PC (no cloud), through the
-MyTranscribe Medical pipeline with its default options (pause-aware dictation, medical
-clean-up) and, where the speakers dictate the marks, spoken punctuation. Measured
-November 2026. Lower word error rate (WER) is better; higher recall is better.
+MyTranscribe accuracy figures use Whisper large-v3 running on the user's own PC unless a
+row specifies another configuration. The tests use pause-aware dictation, medical clean-up
+and spoken punctuation where speakers dictate the marks. The website playback compares
+the GPU and CPU configurations separately. Measured in November 2026.
 
 ## At a glance
 
@@ -202,3 +202,46 @@ Method details, every condition and the raw tables:
 [VALIDATION.md](https://github.com/seanmichaelmcgee/MyTranscribe/blob/v2026.11.22/docs/VALIDATION.md),
 [optimization/2026-11-15-dictation-reliability.md](https://github.com/seanmichaelmcgee/MyTranscribe/blob/v2026.11.22/docs/optimization/2026-11-15-dictation-reliability.md),
 [optimization/2026-11-16-multilingual.md](https://github.com/seanmichaelmcgee/MyTranscribe/blob/v2026.11.22/docs/optimization/2026-11-16-multilingual.md).
+
+## Website evidence and feedback
+
+The November 29 review called for believable fictional dictation, genuine app captures and the recording length next to the measured wait. The earlier consultation at 151 and 219 words per minute used one synthetic voice and the same script. On both configurations, all observed chunks finished before the next one arrived.
+
+The November 30 review called for an unlabeled four-paragraph primary-care note. The history introduces the diary and keeps lightheadedness and fainting distinct. The examination and prior tests are grouped in the second paragraph, followed by the assessment, medication reconciliation and follow-up. The final medication instructions use one empagliflozin prescription at 25 mg daily and apixaban. That website revision displayed the regular-pace GPU replay.
+
+### Earlier same-note timing
+
+One synthetic voice read the same 252 spoken words, including formatting commands, at both paces. The Windows app received real-time playback through VB-Cable. The warmed desktop used Whisper large-v3 on an RTX 4070 Ti SUPER and Whisper small.en on four pinned Core i9-14900KF efficiency cores. Each recording ran once per configuration.
+
+| Audio length | Speaking rate | GPU after Stop | Four-core CPU after Stop | Chunks finished before the next one, per configuration |
+| ---: | ---: | ---: | ---: | ---: |
+| 111.6 s | 135.5 words/min | 1.08 s | 6.17 s | 4 of 4 |
+| 77.3 s | 195.6 words/min | 1.44 s | 7.12 s | 2 of 2 |
+
+Speaking faster shortened the recording by 34.3 s. Stop-to-draft timing measures the remaining audio and final formatting. The GPU had 7.0 s of audio buffered at Stop for the regular pace and 14.5 s for the faster pace. Both configurations kept pace between measured chunk arrivals.
+
+Timing and transcription quality are tracked separately. The faster GPU draft and both CPU drafts misheard the Jardiance brand in the dated chart wording while preserving the generic and dose. The regular CPU draft also joined the words in “paroxysmal atrial.” Follow-up checks should use the observed chart wording and verify that brand corrections still require a matching generic. Keep these consulted synthetic fixtures on the development side.
+
+### Published vendor context
+
+Philips documents text entry at the cursor during dictation and explains that the final words can still be processing after Stop. Its healthcare ROI calculator assumes 150 words per minute. [Desktop guide](https://www.speechlive.com/us/help/topic/speechlive-desktop-app/use-the-speechlive-desktop-app/) · [Philips ROI assumptions](https://www.speechlive.com/us/pricing-healthcare/)
+
+Nuance’s Dragon Medical One Marketplace listing describes cloud-based clinical dictation and advertises 99% recognition accuracy and 50% less documentation time. These describe recognition and workflow outcomes. This playback test measures the wait from pressing Stop to the complete draft. [Nuance’s Microsoft Marketplace listing](https://marketplace.microsoft.com/en-us/product/nuance_gskaff.dragon_medical_one?tab=Overview)
+
+## Current website playback
+
+The revised fictional note documents a regular pulse that rises from 84 to 86 with standing. The assessment lists apixaban for stroke prevention. The return advice covers increasing lightheadedness and any episode of fainting. The website uses the actual regular-pace GPU draft from the Windows review source. The draft contains 232 words in four unlabeled paragraphs.
+
+One synthetic voice read the same script at two rates. We replayed each recording once per configuration on a warmed Windows 11 desktop. The GPU used Whisper large-v3 on an RTX 4070 Ti SUPER. The CPU used Whisper small.en pinned to four Core i9-14900KF efficiency cores. The script contains 258 spoken words, including formatting commands.
+
+| Recording | Audio length | Speaking rate | GPU after Stop | Four-core CPU after Stop |
+| --- | ---: | ---: | ---: | ---: |
+| Regular pace | 112.9 s | 137 wpm | 1.05 s | 4.53 s |
+| Faster pace | 78.1 s | 198 wpm | 1.28 s | 4.61 s |
+
+| Pacing check | GPU chunks finished before the next arrival | Four-core CPU chunks finished before the next arrival |
+| --- | ---: | ---: |
+| 137 wpm | 4 of 4 | 4 of 4 |
+| 198 wpm | 2 of 2 | 2 of 2 |
+
+The app processes audio while the recording is playing. The clock for the timing table starts at Stop and ends when the complete draft appears. Each row represents one playback per configuration. See the [release workflow](RELEASE-WORKFLOW.md#compare-workflows-and-measure-speed-separately) for the scope of a named product comparison.
