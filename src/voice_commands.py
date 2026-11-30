@@ -3,7 +3,7 @@ voice_commands.py — spoken formatting commands, applied to the final text.
 
   "new line" / "next line"   -> line break
   "new paragraph"            -> blank line
-  "open quote(s)" ... "close quote(s)" / "end quote(s)" / "unquote"  -> "..."
+  "open quote(s)" ... "close(d) quote(s)" / "end quote(s)" / "unquote"  -> "..."
   "<number> period" at the start of a line                          -> "2. "
       e.g. "... new line, 2 period, Xerostomia. Start water-based lubricant."
       -> "\n2. Xerostomia. Start water-based lubricant." Only at a line start, so
@@ -22,14 +22,16 @@ its punctuation for a stretch ("...chest is clear new paragraph the abdomen is s
     the sentence before it gets its missing full stop;
   * "new line" counts unless its neighbours show it is a noun phrase
     ("a new line of therapy", "the new line on the film", "new line was placed").
-Quotes and list numbers are unchanged. The default (lenient=False) is the
-original behaviour.
+  * paired quote commands on one line count even without punctuation.
+List numbers are unchanged.
 
 apply(text, punctuation=True) (Options -> "Spoken punctuation", off by default)
 also converts dictated marks, for people who say them:
   "period" / "full stop" -> .    "comma" -> ,    "colon" -> :    "semicolon" -> ;
   "question mark" -> ?    "exclamation mark|point" -> !    "hyphen" -> joins the
-  two words    "open paren(thesis)|bracket" ... "close paren(thesis)|bracket" -> ( )
+  two words    "slash" / "forward slash" -> /    "dash" / "em dash" -> —
+  "en dash" -> –    "open paren(thesis)|bracket" ... "close paren(thesis)|bracket" -> ( )
+Paired quote commands also count without punctuation when this option is on.
 The dictated mark replaces whatever the model put after the word ("stable
 period. He" -> "stable. He"; "Plan colon, rest" -> "Plan: rest"). "period" and
 "colon" are also ordinary clinical words, so they stay text when the words
@@ -66,7 +68,8 @@ _LIST_ITEM = re.compile(
     r"(^|\n)[ \t]*(?:number[ \t]+)?(" + _NUM + r")[ \t]*[.,]?[ \t]*(?:" + _NUM + r"[ \t]*)?"
     r"(?:periods?|full[ \t]+stops?|dot)\b[ \t]*[.,:;]*[ \t]*", re.I)
 _OPEN = re.compile(r"\bopen\s+quotes?\b", re.I)
-_CLOSE = re.compile(r"\b(?:close\s+quotes?|end\s+quotes?|unquote)\b", re.I)
+_CLOSE = re.compile(r"\b(?:closed?\s+quotes?|end\s+quotes?|unquote)\b", re.I)
+_QUOTE_COMMAND = re.compile(rf"(?P<opening>{_OPEN.pattern})|(?P<closing>{_CLOSE.pattern})", re.I)
 
 
 # lenient "new line": words that make it a noun phrase rather than a command.
@@ -113,6 +116,8 @@ def _replace_commands(text: str, pattern, token: str, lenient: bool = False) -> 
     """Replace set-off matches with a placeholder token, eating the punctuation around them."""
     out, pos = [], 0
     for m in pattern.finditer(text):
+        if token in ("\x01", "\x02") and _literal_quote(text, m):
+            continue
         set_off = _set_off(text, m.start(), m.end())
         if not set_off and not (lenient and token in ("\x03", "\x04")
                                 and _lenient_ok(text, m.start(), m.end(), token == "\x03")):
@@ -168,11 +173,62 @@ _OPEN_PAREN = re.compile(r"[ \t]*[,;:]?[ \t]*\b(?:open|left)[ \t]+(?:paren(?:the
 _CLOSE_PAREN = re.compile(r"[ \t]*[.,;:]*[ \t]*\b(?:close|right|end)[ \t]+(?:paren(?:thesis|theses)?|brackets?)\b",
                           re.I)
 _HYPHEN = re.compile(r"(?<=\w)[ \t]*,?[ \t]+hyphen\b[ \t]*[.,]?[ \t]+(?=\w)", re.I)
+_INLINE_MARKS = {"slash": "/", "forward slash": "/", "dash": " — ", "em dash": " — ", "en dash": "–"}
+_INLINE_MARK = re.compile(r"(?<=\w)[ \t]*[.,;:]?[ \t]+"
+                          r"(forward[ \t]+slash|slash|(?:em[ \t]+|en[ \t]+)?dash)"
+                          r"[ \t]*[.,;:]?[ \t]+(?=\w)", re.I)
+_INLINE_BEFORE = _DETERMINERS | {"to", "can", "could", "may", "might", "will", "would", "should", "must", "please"}
+_SLASH_AFTER = _DETERMINERS | {"key", "character", "symbol", "mark", "wound", "wounds", "injury", "injuries"}
+_DASH_AFTER = {"diet", "score", "questionnaire", "of", "to", "key", "character", "symbol", "mark"}
+_QUOTE_DETERMINERS = {"a", "an", "the", "this", "that", "each", "any", "one", "both"}
 _WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
 _LINE_START = "\n\x03\x04"                       # real breaks and apply()'s break placeholders
 # "2 period" opening a line is a list number; _LIST_ITEM converts it.
 _LIST_HEAD = re.compile(r"(?:^|[" + _LINE_START + r"])[ \t]*(?:number[ \t]+)?" + _NUM + r"[ \t]*[.,]?[ \t]*(?:"
                         + _NUM + r"[ \t]*)?$", re.I)
+
+
+def _literal_quote(text: str, match: re.Match) -> bool:
+    """Leave a named quotation mark in phrases such as 'the closed quote'."""
+    before = re.search(r"\b(\w+)[ \t]+$", text[:match.start()])
+    return bool(before and before.group(1).lower() in _QUOTE_DETERMINERS)
+
+
+def _paired_quotes(text: str) -> str:
+    """Accept explicitly dictated pairs when the recognizer dropped punctuation."""
+    out, pos, opening = [], 0, None
+    for m in _QUOTE_COMMAND.finditer(text):
+        if m.lastgroup == "opening":
+            if not _literal_quote(text, m):
+                opening = m
+            continue
+        if opening is None:
+            continue
+        body = text[opening.end():m.start()].strip(PUNCT + " \t")
+        legacy_writes_pair = (_set_off(text, opening.start(), opening.end())
+                              and _set_off(text, m.start(), m.end()) and not _literal_quote(text, m))
+        if body and not legacy_writes_pair and not any(br in body for br in _LINE_START):
+            out.extend((text[pos:opening.start()].rstrip(" "), "\x01", body, "\x02"))
+            pos = m.end()
+        opening = None
+    out.append(text[pos:])
+    return "".join(out)
+
+
+def _inline_mark(match: re.Match) -> str:
+    """Write a mark between terms, preserving common clinical and ordinary uses."""
+    mark = " ".join(match.group(1).lower().split())
+    before = _WORD.findall(match.string[max(0, match.start() - 24):match.start()])
+    after = _WORD.match(match.string, match.end())
+    prev = before[-1].lower() if before else ""
+    nxt = after.group(0).lower() if after else ""
+    if prev in _INLINE_BEFORE:
+        return match.group()
+    if mark.endswith("slash") and nxt in _SLASH_AFTER:
+        return match.group()
+    if mark.endswith("dash") and (nxt in _DASH_AFTER or match.group(1) == "DASH"):
+        return match.group()
+    return _INLINE_MARKS[mark]
 
 
 def _is_noun(word: str, before: str, after: str) -> bool:
@@ -250,6 +306,7 @@ def spoken_marks(text: str, tag_commas: bool = False) -> str:
     """Dictated punctuation marks -> the marks (see the module docstring)."""
     text = _CLOSE_PAREN.sub(")", _OPEN_PAREN.sub(" (", text))
     text = _HYPHEN.sub("-", text)
+    text = _INLINE_MARK.sub(_inline_mark, text)
     out, pos = [], 0
     for m in _MARK.finditer(text):
         word = re.sub(r"\s+", " ", m.group(1).lower())
@@ -346,6 +403,8 @@ def apply(text: str, lenient: bool = False, punctuation: bool = False, only_dict
     strict = punctuation and only_dictated_commas
     if punctuation:
         text = spoken_marks(drop_hesitations(text), tag_commas=strict)
+    if lenient or punctuation:
+        text = _paired_quotes(text)
     text = _replace_commands(text, _OPEN, "\x01")
     text = _replace_commands(text, _CLOSE, "\x02")
     if lenient:

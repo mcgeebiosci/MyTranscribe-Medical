@@ -170,10 +170,12 @@ The keys never pull the window to the front, so your cursor stays in your EMR. O
 can last up to an hour; long dictation is transcribed in the background while you talk, so
 the text is usually ready within one to three seconds of stopping.
 
-**Say formatting and punctuation out loud:** "new paragraph", "new line", "open quote … close
-quote", and (with Spoken punctuation on) "period", "comma", "colon", "question mark", "open
-parenthesis". "Her last period" and "the sigmoid colon" stay words. Numbered lists work: "new
-line, 1 period, dry eyes" gives a new line starting "1. Dry eyes".
+**Say formatting and punctuation out loud.** Use "new paragraph", "new line", or "open quotes …
+closed quotes". With Spoken punctuation on, "Jardiance slash empagliflozin" gives
+`Jardiance/empagliflozin` and "plan dash continue monitoring" gives `plan — continue monitoring`.
+You can also say "period", "comma", "colon", "question mark", and "open parenthesis". "Her last
+period" and "the sigmoid colon" stay words. "New line, 1 period, dry eyes" gives a new line
+starting "1. Dry eyes".
 
 **Always read the text before signing**, especially drug names, doses, numbers and left/right.
 
@@ -208,8 +210,8 @@ Open with the **⚙** button. Everything is saved for the next start.
 | Accuracy | With an NVIDIA card: Best = large-v3; Fast = large-v3-turbo, quicker and a little less accurate (for slower cards). On the processor it shows the model instead (small.en). | Best |
 | Dictation language | English. Spanish and French are experimental (see below). | English |
 | Pause-aware dictation | Keeps a sentence together when you pause to think, puts back a spoken "new paragraph" the model skipped, and listens a moment after you stop so the last word is not cut off. | **On** |
-| Spoken formatting | "New line", "new paragraph", "open quote … close quote". | On |
-| Spoken punctuation | For people who say the marks ("period", "comma"…). Leave off if you let the app punctuate. | Off; turn on if you dictate the marks |
+| Spoken formatting | "New line", "new paragraph", "open quote … close quote", or "open quotes … closed quotes". | On |
+| Spoken punctuation | Adds marks when you say "period", "comma", "slash", or "dash". Leave off if you let the app punctuate. | Off; turn on if you dictate the marks |
 | Only the commas I dictate | With spoken punctuation: removes the commas the model adds by itself. For people who dictate every comma. | Off; turn on if you dictate every comma |
 | Medical clean-up | Writes readings the chart way (138/78, g/L, °C, mg/day), puts a misheard drug name right when it sits where a drug belongs, capitalises brand names, writes "I would" where "I'd" was written for it. | **On** |
 | Paste automatically after stopping | When you stop with the key or mouse button, the text is pasted for you. The on-screen button only copies. Some remote (Citrix) EMRs block this; then paste with Ctrl+V. | Off |
