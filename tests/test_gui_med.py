@@ -1,6 +1,7 @@
 """gui_med: background load, non-blocking stop, verified clipboard, auto-paste, triggers."""
 
 import time
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -153,6 +154,27 @@ def test_record_stop_copies_to_clipboard(qapp, make_window):
     assert w.copy_ok is True and "Copied" in w._status_text.text()
     assert w._start_btn.isEnabled() and not w._stop_btn.isEnabled()
     assert w.pastes == []                       # auto-paste off by default
+
+
+def test_display_reformats_when_transcript_or_settings_change(make_window, monkeypatch):
+    w = make_window()
+    format_text = w._format
+    calls = []
+
+    def count_format(text):
+        calls.append(text)
+        return format_text(text)
+
+    monkeypatch.setattr(w, "_format", count_format)
+    w._transcriber.transcriptions = ["Follow up period"]
+    assert w._display_text() == w._display_text() == "Follow up period"
+    assert calls == ["Follow up period"]
+
+    w.apply_settings(replace(w._settings, spoken_punctuation=True))
+    assert w._display_text() == w._display_text() == "Follow up."
+    w._transcriber.transcriptions.append("Repeat labs period")
+    assert w._display_text() == w._display_text() == "Follow up. Repeat labs."
+    assert calls == ["Follow up period", "Follow up period", "Follow up period Repeat labs period"]
 
 
 def test_toggle_button_follows_state(qapp, make_window):

@@ -294,6 +294,7 @@ class MedTranscriptionWindow(TranscriptionWindow):
         self._load_error: Optional[str] = None
         self._finishing = False
         self._finish_from_hotkey = False
+        self._display_cache: tuple[str, str] = ("", "")
         self._paste_waited_ms = 0
         self._copy_generation = 0      # bumps on every new copy; stale retries give up
         self._copied_text: Optional[str] = None   # what we last verified on the clipboard
@@ -340,6 +341,7 @@ class MedTranscriptionWindow(TranscriptionWindow):
     def _start_load(self) -> None:
         """Load the recogniser in the background; buttons stay disabled until it finishes."""
         self._load_error = self._load_exc = None
+        self._display_cache = ("", "")
         self._set_buttons_enabled(False)
         self._text_area.setPlainText(LOADING_TEXT)
         self._set_status("Loading model…", "busy")
@@ -734,6 +736,7 @@ class MedTranscriptionWindow(TranscriptionWindow):
             logger.error("Could not start recording: %s", exc)
             self._text_area.setPlainText(f"Could not open the microphone:\n{exc}")
             return
+        self._display_cache = ("", "")
         self._text_area.setPlainText("")
         self._copy_generation += 1      # cancel any pending copy retries
         self.check_words = []
@@ -769,7 +772,9 @@ class MedTranscriptionWindow(TranscriptionWindow):
                 return
             self._poll_timer.stop()
             self._finishing = False
-            self._finalize(self._display_text(), self._finish_from_hotkey)
+            text = self._display_text()
+            self._display_cache = ("", "")
+            self._finalize(text, self._finish_from_hotkey)
             self._set_buttons_enabled(True)
             return
 
@@ -974,8 +979,13 @@ class MedTranscriptionWindow(TranscriptionWindow):
         QTimer.singleShot(LIVE_INSERT_GAP_MS, self._pump_insert)
 
     def _display_text(self) -> str:
-        """Transcript so far, with spoken formatting commands applied if enabled."""
-        return self._format(self._transcriber.text)
+        """Format the transcript once per change while the GUI polls for new chunks."""
+        raw = self._transcriber.text
+        cached_raw, formatted = self._display_cache
+        if raw != cached_raw:
+            formatted = self._format(raw)
+            self._display_cache = raw, formatted
+        return formatted
 
     def _format(self, text: str) -> str:
         """Spoken commands -> formatting, if enabled (lenient in the pause-aware pipeline)."""
@@ -1183,6 +1193,7 @@ class MedTranscriptionWindow(TranscriptionWindow):
         """Save and apply edited options (start_compact only affects the next start)."""
         old = self._settings
         self._settings = new.clean()
+        self._display_cache = ("", "")
         self._sync_autopaste()
         self._chime._inner.volume = self._settings.chime_volume / 100
         self.setWindowTitle(WINDOW_TITLE_MED + (" [auto-paste]" if self._autopaste else ""))
