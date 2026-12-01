@@ -12,6 +12,9 @@ py -3.11 -m venv .venv
 
 `MyTranscribe.bat` starts the same without a console window.
 
+For an isolated PowerShell launch and the fictional dictation benchmark, see the
+[owner workstation test](OWNER-WORKSTATION-TEST.md).
+
 - **NVIDIA card:** `requirements.txt` installs NVIDIA's cuBLAS into `.venv`, and the app finds it
   there (`fw_engine.register_cuda_dll_dirs`). No CUDA toolkit is needed.
 - **Models** are downloaded from Hugging Face on first start, after asking: large-v3 (3 GB) with
