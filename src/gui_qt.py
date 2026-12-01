@@ -220,7 +220,7 @@ class TranscriptionWindow(QMainWindow):
         signal uses QueuedConnection so on_hotkey always runs on the GUI thread.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, install_hotkey: bool = True) -> None:
         super().__init__()
 
         # ── Window chrome ───────────────────────────────────────────────────
@@ -262,7 +262,8 @@ class TranscriptionWindow(QMainWindow):
             self.on_hotkey,
             Qt.ConnectionType.QueuedConnection   # MANDATORY — Risk R08, R23
         )
-        self._hotkey_bridge.start()
+        if install_hotkey:
+            self._hotkey_bridge.start()
 
         # ── Poll timer (started only when recording is active) ───────────────
         self._poll_timer = QTimer(self)

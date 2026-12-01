@@ -247,8 +247,7 @@ class MedTranscriptionWindow(TranscriptionWindow):
     TranscriptionWindow with the background faster-whisper pipeline.
 
     engine_factory / stream_factory / autopaste / settings / settings_path are
-    injectable for tests; install_hooks=False never installs the global F9 /
-    mouse hooks (the trigger logic still works via self._triggers.handle()).
+    injectable for tests; install_hooks=False skips all global keyboard and mouse hooks.
     """
 
     def __init__(self, engine_factory: Optional[Callable] = None,
@@ -317,7 +316,7 @@ class MedTranscriptionWindow(TranscriptionWindow):
         self.inserted_pieces: list = []   # for tests / diagnostics (never logged)
         self.check_words: list = []       # non-words to check in the last transcript
 
-        super().__init__()
+        super().__init__(install_hotkey=install_hooks)
         self._chime.volume = self._settings.chime_volume / 100
         self._chime = _StartChimeGate(self._chime)
         self._apply_mic_mode()
