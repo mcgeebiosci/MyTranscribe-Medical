@@ -47,6 +47,8 @@ from text_fixes import format_readings  # noqa: E402
     ("Medication list includes empa gliflozin 10 mg daily.",
      "Medication list includes empagliflozin 10 mg daily."),
     ("She takes Jardines slash empagliflozin.", "She takes Jardiance slash empagliflozin."),
+    ("The chart lists Chardines, forward slash, empagliflozin 10 mg daily.",
+     "The chart lists Jardiance, forward slash, empagliflozin 10 mg daily."),
 ])
 def test_drug_names_fixed(raw, want):
     assert drug_names.apply(raw) == want
@@ -77,6 +79,7 @@ def test_past_tense_chart_brand_with_matching_generic(heard):
     "The shuttle takes Chartians.",
     "The medication list includes Chartians Pharmacy and a note about refills.",
     "The chart lists Chardians and apixaban separately.",
+    "The chart lists Chardines, forward slash, apixaban 5 mg twice daily.",
     "The chart lists Jardines and apixaban separately.",
     "The chart lists Chardians Pharmacy and empagliflozin separately.",
     "The chart lists Jardines Pharmacy and empagliflozin separately.",

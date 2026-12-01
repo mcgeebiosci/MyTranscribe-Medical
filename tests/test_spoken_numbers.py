@@ -27,6 +27,10 @@ from text_fixes import format_readings  # noqa: E402
     ("twenty-five millimetres", "25 mm"),
     ("after two blocks of walking, one flight of stairs, two falls and two beers a day",
      "after 2 blocks of walking, 1 flight of stairs, 2 falls and 2 beers a day"),
+    ("BP one twenty, forward slash, eighty.", "BP 120, forward slash, 80."),
+    ("Blood pressure 128 over ninety.", "Blood pressure 128 over 90."),
+    ("Repeat in two en dash four weeks.", "Repeat in 2 en dash 4 weeks."),
+    ("Dose zero point five en-dash 2 milligrams.", "Dose 0.5 en-dash 2 mg."),
 ])
 def test_numbers_and_units(raw, want):
     assert normalise(raw) == want
@@ -43,6 +47,9 @@ def test_numbers_and_units(raw, want):
     "Grade three out of six murmur.",
     "Already 124 g/L and 5 mg.",
     "nine one one was called",
+    "Choice one slash two.",
+    "The note about blood pressure one slash two was filed.",
+    "Patient one en dash review planned.",
 ])
 def test_ordinary_number_words_stay(text):
     assert normalise(text) == text

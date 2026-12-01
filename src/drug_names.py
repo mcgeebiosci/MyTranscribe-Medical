@@ -29,6 +29,8 @@ import re
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Set, Tuple
 
+from voice_commands import SPOKEN_SLASH_SEPARATOR
+
 DRUG_FILE = Path(__file__).parent / "vocab" / "drug_names.txt"
 
 ANYWHERE_SCORE = 86       # spelling similarity (0-100) accepted wherever the word is
@@ -80,7 +82,7 @@ _ALIAS_SLOT = re.compile(
     r"\s*:?\s*$", re.I,
 )
 _ALIAS_NEXT = re.compile(
-    r"^(?:\s*,\s*(?:and\s+)?|\s+(?:and|plus|slash)\s+|\s*/\s*)([A-Za-z][A-Za-z']*)\b", re.I,
+    rf"^(?:{SPOKEN_SLASH_SEPARATOR}|\s*,\s*(?:and\s+)?|\s+(?:and|plus)\s+|\s*/\s*)([A-Za-z][A-Za-z']*)\b", re.I,
 )
 _ALIAS_END = re.compile(r"^\s*[.!?]?\s*$")
 

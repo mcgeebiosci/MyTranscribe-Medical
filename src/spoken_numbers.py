@@ -18,6 +18,8 @@ functions on finished text; part of the opt-in "Extra corrections".
 
 import re
 
+from voice_commands import SPOKEN_EN_DASH_SEPARATOR, SPOKEN_SLASH_SEPARATOR
+
 _UNITS = {w: i for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
     "sixteen seventeen eighteen nineteen".split())}
@@ -25,8 +27,14 @@ _TENS = {w: 10 * (i + 2) for i, w in enumerate("twenty thirty forty fifty sixty 
 _SCALES = {"hundred": 100, "thousand": 1000}
 _NUMBER_WORD = "|".join(list(_UNITS) + list(_TENS) + list(_SCALES))
 # A run: number words joined by spaces or hyphens, with "and" and "point" inside.
-_RUN = re.compile(r"(?<![\w.-])(?:" + _NUMBER_WORD + r")(?:(?:[ -]| and | point )(?:" + _NUMBER_WORD + r"))*(?![\w-])",
-                  re.I)
+_NUMBER_RUN = rf"(?:{_NUMBER_WORD})(?:(?:[ -]| and | point )(?:{_NUMBER_WORD}))*"
+_RUN = re.compile(rf"(?<![\w.-]){_NUMBER_RUN}(?![\w-])", re.I)
+_BP_VALUE = rf"(?:\d{{2,3}}|{_NUMBER_RUN})"
+_BP = re.compile(r"(?P<cue>\b(?:BP|blood[ \t]+pressure)(?:[ \t]+(?:is|was|of|at))?[ \t]*[:=]?[ \t]+)"
+                 rf"(?P<first>{_BP_VALUE})(?P<separator>[ \t]+over[ \t]+|[ \t]*/[ \t]*|{SPOKEN_SLASH_SEPARATOR})"
+                 rf"(?P<second>{_BP_VALUE})(?![\w-]|[./]\d)", re.I)
+_RANGE_VALUE = rf"(?:\d+(?:\.\d+)?|{_NUMBER_RUN})"
+_RANGE = re.compile(rf"(?<![\w.-])({_RANGE_VALUE})({SPOKEN_EN_DASH_SEPARATOR})({_RANGE_VALUE})(?![\w-]|[./]\d)", re.I)
 # What a lone number word may count.
 _COUNTED = re.compile(
     r"\s+(?:mg|mcg|g|kg|ml|l|mm|cm|mmol|iu|units?|milligrams?|micrograms?|grams?|kilograms?|millilit(?:re|er)s?|"
@@ -76,6 +84,44 @@ def _value(words):
     return str(total + current)
 
 
+def _pressure_value(words):
+    """A reading may be said as 'one thirty eight' instead of 'one hundred thirty eight'."""
+    value = _value(words)
+    if (value is None and 2 <= len(words) <= 3 and 0 < _UNITS.get(words[0], 0) < 10
+            and words[1] in _TENS):
+        rest = _value(words[1:])
+        if rest is not None:
+            value = str(100 * _UNITS[words[0]] + int(rest))
+    return value
+
+
+def _pressure(match: re.Match) -> str:
+    first, second = match["first"], match["second"]
+    if not first.isdigit():
+        first = _pressure_value(re.split(r"[ -]", first.lower()))
+    if not second.isdigit():
+        second = _pressure_value(re.split(r"[ -]", second.lower()))
+    if not all(v and v.isdigit() and 2 <= len(v) <= 3 for v in (first, second)):
+        return match.group()
+    # Spoken punctuation is optional. Leave the separator to the appropriate formatter.
+    separator = match["separator"]
+    if separator.strip() == "/":
+        separator = "/"
+    return f'{match["cue"]}{first}{separator}{second}'
+
+
+def _range(match: re.Match) -> str:
+    """Normalize both numbers in an explicit en-dash range with a counted unit."""
+    if not _COUNTED.match(match.string, match.end()):
+        return match.group()
+    start, separator, end = match.groups()
+    if not start[0].isdigit():
+        start = _value(re.split(r"[ -]", start.lower()))
+    if not end[0].isdigit():
+        end = _value(re.split(r"[ -]", end.lower()))
+    return f"{start}{separator}{end}" if start is not None and end is not None else match.group()
+
+
 def numbers_to_digits(text: str) -> str:
     def convert(m):
         words = re.split(r"[ -]", m.group(0).lower())
@@ -87,13 +133,14 @@ def numbers_to_digits(text: str) -> str:
         elif "-" in m.group(0) and len(words) == 2 and words[0] in _UNITS:
             return m.group(0)                     # "four-five days", "one-two": not a number
         value = _value(words)
-        if (value is None and 2 <= len(words) <= 3 and words[0] in _UNITS and 0 < _UNITS[words[0]] < 10
-                and words[1] in _TENS and (re.match(r"\s+over\b", text[m.end():], re.I)
-                                           or re.search(r"\bover\s+$", text[:m.start()], re.I))):
-            rest = _value(words[1:])              # a blood pressure said as "one thirty eight over ..."
-            value = None if rest is None else str(100 * _UNITS[words[0]] + int(rest))
+        if (value is None and 2 <= len(words) <= 3
+                and (re.match(r"\s+over\b", text[m.end():], re.I)
+                     or re.search(r"\bover\s+$", text[:m.start()], re.I))):
+            value = _pressure_value(words)
         return m.group(0) if value is None else value
 
+    text = _BP.sub(_pressure, text)
+    text = _RANGE.sub(_range, text)
     return _RUN.sub(convert, text)
 
 

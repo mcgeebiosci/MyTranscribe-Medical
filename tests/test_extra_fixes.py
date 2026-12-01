@@ -20,6 +20,9 @@ from vocab_correct import make_corrector  # noqa: E402
     ("Temperature 37.2 degrees Celsius.", "Temperature 37.2 °C."),
     ("Temp 98.6 degrees Fahrenheit, then 101 degrees F.", "Temp 98.6 °F, then 101 °F."),
     ("Infuse at 5 mg per hour.", "Infuse at 5 mg/h."),
+    ("Blood pressure one twenty over eighty.", "Blood pressure 120/80."),
+    ("Concentration two point five milligrams forward slash milliliter.", "Concentration 2.5 mg forward slash mL."),
+    ("Concentration 2.5 mg / ml.", "Concentration 2.5 mg/mL."),
 ])
 def test_readings_are_written_the_chart_way(raw, want):
     assert format_readings(raw) == want

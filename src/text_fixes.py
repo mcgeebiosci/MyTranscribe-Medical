@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Set, Tuple
 
+from voice_commands import SPOKEN_SLASH_SEPARATOR
+
 BUNDLED_CORRECTIONS = Path(__file__).parent / "vocab" / "corrections.txt"
 
 _HYPHEN_LETTERS = re.compile(r"\b(?:[A-Za-z]-){1,9}[A-Za-z]\b")
@@ -106,8 +108,9 @@ _PER = {"l": "L", "litre": "L", "liter": "L", "dl": "dL", "decilitre": "dL", "de
         "ml": "mL", "millilitre": "mL", "milliliter": "mL", "kg": "kg", "kilogram": "kg",
         "hour": "h", "day": "day", "minute": "min", "min": "min"}
 _NUMBER = r"\d+(?:\.\d+)?"
-_UNIT_PER = re.compile(r"(?<![\w/])(" + _NUMBER + r")\s?(" + "|".join(sorted(_UNIT, key=len, reverse=True))
-                       + r")\s+per\s+(" + "|".join(sorted(_PER, key=len, reverse=True)) + r")(?![\w/])", re.I)
+_UNIT_PER = re.compile(r"(?<![\w/])(" + _NUMBER + r")[ \t]?(" + "|".join(sorted(_UNIT, key=len, reverse=True))
+                       + rf")([ \t]+per[ \t]+|[ \t]*/[ \t]*|{SPOKEN_SLASH_SEPARATOR})("
+                       + "|".join(sorted(_PER, key=len, reverse=True)) + r")(?![\w/])", re.I)
 _OVER = re.compile(r"(?<![\w./])(\d{2,3})\s+over\s+(\d{2,3})(?!\w|[./]\d|\s+(?:the|a|an)\b)", re.I)
 _DEGREES = re.compile(r"(?<![\w.])(" + _NUMBER + r")\s*(?:degrees?|°)\s*(celsius|centigrade|fahrenheit|c|f)(?!\w)", re.I)
 
@@ -214,6 +217,13 @@ def expand_contractions(text: str) -> str:
     return _S_IS.sub(lambda m: m.group(1) + " is", text)
 
 
+def _format_unit_ratio(match: re.Match) -> str:
+    amount, numerator, separator, denominator = match.groups()
+    if "slash" not in separator.lower():
+        separator = "/"
+    return f"{amount} {_UNIT[numerator.lower()]}{separator}{_PER[denominator.lower()]}"
+
+
 def format_readings(text: str, classical: bool = False) -> str:
     """
     Readings as they are written in a chart: "138 over 78" -> "138/78" (two 2-3
@@ -235,7 +245,7 @@ def format_readings(text: str, classical: bool = False) -> str:
         text = classical_terms.apply(text)
     text = _PACK_YEAR.sub(r"\1-pack-year", text)          # "30-pack year smoking history" -> 30-pack-year
     text = _EGFR.sub("eGFR", text)
-    text = _UNIT_PER.sub(lambda m: f"{m.group(1)} {_UNIT[m.group(2).lower()]}/{_PER[m.group(3).lower()]}", text)
+    text = _UNIT_PER.sub(_format_unit_ratio, text)
     text = write_signs_and_units(text)
     return _DEGREES.sub(lambda m: f"{m.group(1)} °{m.group(2)[0].upper()}", text)
 

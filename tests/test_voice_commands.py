@@ -47,6 +47,9 @@ def test_numbered_items(raw, want):
     "Take 1 tablet daily for a period of 2 weeks.",
     "We will start a new line of therapy if this fails.",
     "There is a new line on the chest film that was not there before.",
+    "The new line, however, was flushed.",
+    "New line of treatment was discussed.",
+    "Two periods of dizziness.",
     "Patient is quite open to the plan.",
     "Abdomen soft, non-tender, well appearing overall.",
     "",
@@ -85,6 +88,13 @@ def test_lenient_new_line_right_after_a_dictated_full_stop():
     # "period" as a noun is not a full stop, so the noun guard still applies after it
     raw = "her last period new line of therapy was started"
     assert apply(raw, lenient=True, punctuation=True) == raw
+
+
+def test_adjacent_break_commands_do_not_add_excess_blank_lines():
+    raw = "Progress period new paragraph new paragraph new line plan colon to continue observation period"
+    assert apply(raw, lenient=True, punctuation=True) == "Progress.\n\nPlan: to continue observation."
+    assert apply("Plan. New line. New line. Recheck.") == "Plan.\n\nRecheck."
+    assert apply("the new\nLine was flushed", lenient=True) == "the new\nLine was flushed"
 
 
 def test_a_dictated_comma_keeps_a_term_that_holds_a_digit():
@@ -172,6 +182,12 @@ def test_spoken_marks_are_off_by_default():
      "BP 122/78. Review — repeat in 2–4 weeks."),
     ("Concentration 10 mg, slash, mL. Stable. Dash. Review as needed.",
      "Concentration 10 mg/mL. Stable — Review as needed."),
+    ("Fictional values 50% forward-slash 60%. Plan em dash to monitor.",
+     "Fictional values 50%/60%. Plan — to monitor."),
+    ("Plan dash to observe. Follow. Hyphen. Up in 2 weeks.", "Plan — to observe. Follow-up in 2 weeks."),
+    ("Compare B hyphen A hyphen C. North. Hyphen. York.", "Compare B-A-C. North-York."),
+    ("Compare A hyphen B. Test. Hyphen. UP. Code. Hyphen. Up2.", "Compare A-B. Test-UP. Code-Up2."),
+    ("Trace (left) dash (right).", "Trace (left) — (right)."),
 ])
 def test_spoken_slash_and_dash(raw, want):
     assert apply(raw, punctuation=True) == want
@@ -185,6 +201,10 @@ def test_spoken_slash_and_dash(raw, want):
     "There was a slash wound on the forearm.",
     "We do not plan to slash the budget.",
     "The original used a dash as a separator and a slash in the table.",
+    "The label uses a hyphen between letters. A hyphen separates the letters.",
+    "They dash to the door.",
+    "The new line, however, was flushed.",
+    "Two periods of dizziness.",
     "The editor described an open quote, then a closed quote, in the source.",
 ])
 def test_spoken_mark_words_remain_literal_in_ordinary_text(text):

@@ -56,8 +56,8 @@ DICTATION_EXAMPLE = ("The chest is clear, period. New paragraph. No fever, comma
 # (110/114 either way) and laid out 22 letters right instead of 24. The scripts keep it to
 # reproduce that note (docs/optimization/2026-11-18-settings-suite-fixes.md).
 LAYOUT_EXAMPLE = "The chest is clear. New paragraph. No fever, no cough. New line. Open quote, rest, close quote."
-_BREAKS = [(re.compile(r"\bnew\s+paragraph\b", re.I), "\n\n"),
-           (re.compile(r"\b(?:new|next)\s+line\b", re.I), "\n")]
+_BREAKS = [(re.compile(r"\bnew[ \t]+paragraph\b", re.I), "\n\n"),
+           (re.compile(r"\b(?:new|next)[ \t]+line\b", re.I), "\n")]
 _NUMBER_WORDS = {w: str(i) for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
     "sixteen seventeen eighteen nineteen twenty".split())}
@@ -66,7 +66,7 @@ _NUMBER_WORDS = {w: str(i) for i, w in enumerate(
 _NUM = r"(?:\d{1,2}|" + "|".join(_NUMBER_WORDS) + r")"
 _LIST_ITEM = re.compile(
     r"(^|\n)[ \t]*(?:number[ \t]+)?(" + _NUM + r")[ \t]*[.,]?[ \t]*(?:" + _NUM + r"[ \t]*)?"
-    r"(?:periods?|full[ \t]+stops?|dot)\b[ \t]*[.,:;]*[ \t]*", re.I)
+    r"(?:periods?\b(?![ \t]+of\b)|full[ \t]+stops?\b|dot\b)[ \t]*[.,:;]*[ \t]*", re.I)
 _OPEN = re.compile(r"\bopen\s+quotes?\b", re.I)
 _CLOSE = re.compile(r"\b(?:closed?\s+quotes?|end\s+quotes?|unquote)\b", re.I)
 _QUOTE_COMMAND = re.compile(rf"(?P<opening>{_OPEN.pattern})|(?P<closing>{_CLOSE.pattern})", re.I)
@@ -77,6 +77,7 @@ _LINE_NOT_AFTER = {"a", "an", "the", "this", "that", "another", "any", "no", "on
                    "our", "its", "each", "every", "second", "third", "of", "with", "for", "and", "or"}
 _LINE_NOT_BEFORE = {"of", "on", "in", "at", "to", "for", "was", "is", "has", "had", "were", "are", "placed",
                     "inserted", "started", "sited", "and", "or", "that", "which", "infection", "site"}
+_LINE_NOUN_COMPLEMENT = re.compile(r"[ \t]+of[ \t]+(?:therapy|treatment|care|medication)\b", re.I)
 
 
 # A dictated sentence end just before "new line": "... this year period new line on examination".
@@ -112,11 +113,20 @@ def _set_off(text: str, start: int, end: int) -> bool:
     return (not left or left[-1] in edge) or (not right or right[0] in edge)
 
 
+def _literal_line(text: str, start: int, end: int) -> bool:
+    """Keep a noun phrase even when it touches a comma or the start of a line."""
+    before = re.search(r"\b([A-Za-z]+)[ \t]+$", text[max(0, start - 24):start])
+    after = _LINE_NOUN_COMPLEMENT.match(text, end)
+    return bool(after or (before and before.group(1).lower() in _DETERMINERS))
+
+
 def _replace_commands(text: str, pattern, token: str, lenient: bool = False) -> str:
     """Replace set-off matches with a placeholder token, eating the punctuation around them."""
     out, pos = [], 0
     for m in pattern.finditer(text):
         if token in ("\x01", "\x02") and _literal_quote(text, m):
+            continue
+        if token == "\x04" and _literal_line(text, m.start(), m.end()):
             continue
         set_off = _set_off(text, m.start(), m.end())
         if not set_off and not (lenient and token in ("\x03", "\x04")
@@ -142,6 +152,7 @@ def _replace_commands(text: str, pattern, token: str, lenient: bool = False) -> 
 
 # ── Spoken punctuation marks ─────────────────────────────────────────────────
 _MARKS = {"period": ".", "full stop": ".", "comma": ",", "colon": ":", "semicolon": ";", "semi-colon": ";",
+          "semi colon": ";",
           "question mark": "?", "exclamation mark": "!", "exclamation point": "!"}
 _MARK = re.compile(r"(?<![\w-])(" + "|".join(k.replace(" ", r"[ \t]+") for k in sorted(_MARKS, key=len, reverse=True))
                    + r")(?![\w-])", re.I)
@@ -172,14 +183,21 @@ _COLON_NEXT = {"cancer", "carcinoma", "polyp", "polyps", "resection", "was", "is
 _OPEN_PAREN = re.compile(r"[ \t]*[,;:]?[ \t]*\b(?:open|left)[ \t]+(?:paren(?:thesis|theses)?|brackets?)\b[ \t]*[.,;:]*[ \t]*", re.I)
 _CLOSE_PAREN = re.compile(r"[ \t]*[.,;:]*[ \t]*\b(?:close|right|end)[ \t]+(?:paren(?:thesis|theses)?|brackets?)\b",
                           re.I)
-_HYPHEN = re.compile(r"(?<=\w)[ \t]*,?[ \t]+hyphen\b[ \t]*[.,]?[ \t]+(?=\w)", re.I)
-_INLINE_MARKS = {"slash": "/", "forward slash": "/", "dash": " — ", "em dash": " — ", "en dash": "–"}
-_INLINE_MARK = re.compile(r"(?<=\w)[ \t]*[.,;:]?[ \t]+"
-                          r"(forward[ \t]+slash|slash|(?:em[ \t]+|en[ \t]+)?dash)"
-                          r"[ \t]*[.,;:]?[ \t]+(?=\w)", re.I)
+_SPOKEN_SLASH = r"(?:forward[ \t-]+)?slash"
+_SPOKEN_EN_DASH = r"en[ \t-]+dash"
+_MARK_SPACE = r"[ \t]*[.,;:]?[ \t]+"
+SPOKEN_SLASH_SEPARATOR = rf"{_MARK_SPACE}{_SPOKEN_SLASH}{_MARK_SPACE}"
+SPOKEN_EN_DASH_SEPARATOR = rf"{_MARK_SPACE}{_SPOKEN_EN_DASH}{_MARK_SPACE}"
+_INLINE_MARKS = {"slash": "/", "forward slash": "/", "dash": " — ", "em dash": " — ", "en dash": "–", "hyphen": "-"}
+_INLINE_MARK = re.compile(rf"(?<=[\w)%]){_MARK_SPACE}"
+                          rf"({_SPOKEN_SLASH}|{_SPOKEN_EN_DASH}|(?:em[ \t-]+)?dash|hyphen)"
+                          r"[ \t]*(?P<trailing_mark>[.,;:]?)[ \t]+(?=[\w(])(?P<initial>[A-Za-z])?", re.I)
 _INLINE_BEFORE = _DETERMINERS | {"to", "can", "could", "may", "might", "will", "would", "should", "must", "please"}
-_SLASH_AFTER = _DETERMINERS | {"key", "character", "symbol", "mark", "wound", "wounds", "injury", "injuries"}
-_DASH_AFTER = {"diet", "score", "questionnaire", "of", "to", "key", "character", "symbol", "mark"}
+_MARK_NOUN_AFTER = {"key", "character", "symbol", "mark", "between"}
+_SLASH_AFTER = _DETERMINERS | {"wound", "wounds", "injury", "injuries"}
+_DASH_AFTER = {"diet", "score", "questionnaire", "of"}
+# Common compound endings that may acquire a capital after the recognizer writes "hyphen.".
+_HYPHEN_LOWERCASE = {"up", "down", "off", "on", "in", "out", "back", "free", "tender", "year", "old", "day", "based"}
 _QUOTE_DETERMINERS = {"a", "an", "the", "this", "that", "each", "any", "one", "both"}
 _WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
 _LINE_START = "\n\x03\x04"                       # real breaks and apply()'s break placeholders
@@ -217,18 +235,25 @@ def _paired_quotes(text: str) -> str:
 
 def _inline_mark(match: re.Match) -> str:
     """Write a mark between terms, preserving common clinical and ordinary uses."""
-    mark = " ".join(match.group(1).lower().split())
-    before = _WORD.findall(match.string[max(0, match.start() - 24):match.start()])
-    after = _WORD.match(match.string, match.end())
-    prev = before[-1].lower() if before else ""
+    mark = " ".join(match.group(1).lower().replace("-", " ").split())
+    left = match.string[max(0, match.start() - 24):match.start()]
+    before = _WORD.findall(left)
+    initial = match["initial"] or ""
+    after_start = match.end() - len(initial)
+    after = _WORD.match(match.string, after_start)
+    prev = before[-1].lower() if before and left[-1].isalpha() else ""
     nxt = after.group(0).lower() if after else ""
-    if prev in _INLINE_BEFORE:
+    letter_pair = mark == "hyphen" and len(prev) == len(nxt) == 1 and before[-1].isupper() and initial.isupper()
+    if (prev in _INLINE_BEFORE and not letter_pair) or nxt in _MARK_NOUN_AFTER:
         return match.group()
     if mark.endswith("slash") and nxt in _SLASH_AFTER:
         return match.group()
-    if mark.endswith("dash") and (nxt in _DASH_AFTER or match.group(1) == "DASH"):
+    if mark == "dash" and (nxt in _DASH_AFTER or (nxt == "to" and prev != "plan") or match.group(1) == "DASH"):
         return match.group()
-    return _INLINE_MARKS[mark]
+    if (mark == "hyphen" and match["trailing_mark"] == "." and nxt in _HYPHEN_LOWERCASE
+            and after.group(0).istitle() and not match.string[after.end():after.end() + 1].isdigit()):
+        initial = initial.lower()
+    return _INLINE_MARKS[mark] + initial
 
 
 def _is_noun(word: str, before: str, after: str) -> bool:
@@ -246,6 +271,8 @@ def _is_noun(word: str, before: str, after: str) -> bool:
             prev[-1] in _DETERMINERS
             or (prev[-1] in _PERIOD_ADJ and len(prev) > 1 and prev[-2] in _DETERMINERS | _PERIOD_ADJ)))
     if word == "colon":
+        if prev and prev[-1] == "plan" and nxt == "to":
+            return False
         return nxt in _COLON_NEXT or (bool(prev) and prev[-1] in _COLON_PREV)
     return False
 
@@ -305,7 +332,6 @@ _DICTATED_COMMA = "\x08"          # a comma that was said, while only-dictated-c
 def spoken_marks(text: str, tag_commas: bool = False) -> str:
     """Dictated punctuation marks -> the marks (see the module docstring)."""
     text = _CLOSE_PAREN.sub(")", _OPEN_PAREN.sub(" (", text))
-    text = _HYPHEN.sub("-", text)
     text = _INLINE_MARK.sub(_inline_mark, text)
     out, pos = [], 0
     for m in _MARK.finditer(text):
@@ -411,7 +437,7 @@ def apply(text: str, lenient: bool = False, punctuation: bool = False, only_dict
         text = _open_missing_quotes(text)
     if strict:
         text = re.sub(r"(?<!\d),|,(?!\d)", "", text).replace(_DICTATED_COMMA, ",")
-    text = text.replace("\x03", "\n\n").replace("\x04", "\n")
+    text = re.sub(r"[\x03\x04]+", lambda m: "\n" if m.group() == "\x04" else "\n\n", text)
     text = re.sub(r"[ \t]*\x01[ \t]*", ' "', text)   # opening quote: space before, none after
     text = re.sub(r"[ \t]*\x02", '"', text)          # closing quote: hug the last word
     text = re.sub(r'(^|\n) "', r'\1"', text)         # no space before a quote at line start
