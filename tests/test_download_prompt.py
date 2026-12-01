@@ -68,7 +68,8 @@ def test_the_app_theme_stays_light(qapp):
     gui_med.apply_app_theme(qapp)
     try:
         assert qapp.styleSheet() == gui_med.MED_QSS
-        if hasattr(qapp.styleHints(), "colorScheme"):
+        # The Windows theme supports the override. X11 without a desktop theme reports Unknown.
+        if sys.platform == "win32" and hasattr(qapp.styleHints(), "colorScheme"):
             assert qapp.styleHints().colorScheme() == Qt.ColorScheme.Light
     finally:
         qapp.setStyleSheet("")

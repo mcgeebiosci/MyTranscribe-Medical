@@ -2,7 +2,7 @@
 faster-whisper==1.2.1
 ctranslate2==4.8.2
 nvidia-cublas-cu12>=12.4,<13   # NVIDIA cards only: the one NVIDIA library Whisper loads
-PySide6-Essentials==6.12.0     # Qt for Python, LGPL v3
+PySide6-Essentials==6.12.1     # Qt for Python, LGPL v3
 PyAudio==0.2.14
 pynput==1.8.2
 numpy>=1.26,<3

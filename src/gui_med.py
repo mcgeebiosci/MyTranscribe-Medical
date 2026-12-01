@@ -1162,9 +1162,11 @@ class MedTranscriptionWindow(TranscriptionWindow):
         settings_store.save(old, backup)
         self._setup_consent = True               # setup said finishing it downloads a missing model
         self.apply_settings(wizard.result_settings())
-        if self._fell_back and not (self._load_thread.is_alive() or self._reload_pending):
+        if self._fell_back and not (self._load_timer.isActive() or self._reload_pending):
             self._reload_engine()                # on the stand-in model: fetch the chosen one now
-        if not (self._load_thread.is_alive() or self._reload_pending):
+        # A fast offline load may already have finished on the worker. Keep consent until
+        # the GUI timer has handled that result or a deferred reload has run.
+        if not (self._load_timer.isActive() or self._reload_pending):
             self._setup_consent = False
         logger.info("Setup wizard finished; settings applied")
         return True

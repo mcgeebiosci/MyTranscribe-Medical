@@ -122,6 +122,14 @@ def test_rerunning_setup_on_the_stand_in_model_fetches_the_chosen_one(qapp, make
     answers = [False]                                          # the first prompt: Not now; never asked again
     monkeypatch.setattr(gui_med.MedTranscriptionWindow, "_confirm_download",
                         lambda self, engine, model="": answers.pop(0))
+    start_load = gui_med.MedTranscriptionWindow._start_load
+
+    def start_fast_load(window):
+        start_load(window)
+        window._load_thread.join(timeout=5)
+        assert not window._load_thread.is_alive()
+
+    monkeypatch.setattr(gui_med.MedTranscriptionWindow, "_start_load", start_fast_load)
     allowed = []
 
     def factory():
